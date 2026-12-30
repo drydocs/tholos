@@ -55,7 +55,10 @@ jobs:
       # The public page is served next to the docs, at /app/. DEPLOYMENT.md is
       # the one place a contract id is committed, so the page is built for the
       # id documented there and the two cannot disagree.
+      # THOLOS_ORACLE_URL is optional. Without it, visitors bring their own Claude key.
       - name: Build the public page
+        env:
+          VITE_THOLOS_ORACLE_URL: ${{ vars.THOLOS_ORACLE_URL }}
         run: |
           VITE_THOLOS_CONTRACT_ID=$(sed -nE 's/^\| Contract id \| `(C[A-Z2-7]{55})` \|$/\1/p' docs/src/DEPLOYMENT.md)
           if [ -z "$VITE_THOLOS_CONTRACT_ID" ]; then

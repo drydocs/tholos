@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createHandler, createOracle, ModelError, type HandlerOptions, type Ledger, type Reply } from "./index.js";
+import { createHandler, createLimit, createOracle, ModelError, type HandlerOptions, type Ledger, type Reply } from "./index.js";
 import { SourceUnavailable } from "./types.js";
 
 const ANSWERED: Reply = {
@@ -69,6 +69,29 @@ test("only a customer can spend the server's stake, and only on a real answer", 
   const early = setup({}, () => Promise.resolve({ status: "clarify", message: "Where?" }));
   assert.equal((await early.send({ question, post: true }, CUSTOMER)).body["status"], "clarify");
   assert.equal(early.posted.length, 0);
+});
+
+test("free questions use the server's key, up to a limit, and never its stake", async () => {
+  let now = 0;
+  const limit = () =>
+    createLimit({ perVisitor: 2, total: 3, visitor: (r) => r.headers.get("x-real-ip"), now: () => now });
+  const { send, used, posted } = setup({ free: limit() });
+  const from = (ip: string) => ({ "x-real-ip": ip });
+  const codes = async (...ips: string[]) => {
+    const seen = [];
+    for (const ip of ips) seen.push((await send({ question }, from(ip))).code);
+    return seen;
+  };
+  assert.deepEqual(await codes("a", "a", "a", "b", "b"), [200, 200, 429, 200, 429]);
+  assert.deepEqual(used, ["server-key", "server-key", "server-key"]);
+  assert.equal((await send({ question }, { ...from("a"), ...OWN_KEY })).code, 200);
+  assert.equal((await send({ question }, { ...from("a"), ...CUSTOMER })).code, 200);
+  assert.equal((await send({ question }, { ...from("c"), authorization: "Bearer guess" })).code, 401);
+  now = 24 * 3600 * 1000;
+  assert.deepEqual(await codes("a"), [200]);
+  assert.equal((await send({ question })).code, 429, "a caller the host can't identify");
+  assert.equal((await send({ question, post: true }, from("c"))).code, 401);
+  assert.equal(posted.length, 0);
 });
 
 test("bad requests and failures say what happened without leaking details", async () => {

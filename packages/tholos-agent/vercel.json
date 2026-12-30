@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "cd ../tholos-sdk && npx pnpm@10 install --frozen-lockfile && npx pnpm@10 build && cd ../tholos-agent && npx pnpm@10 install --frozen-lockfile",
+  "buildCommand": "npx pnpm@10 build",
+  "outputDirectory": "public",
+  "functions": { "api/ask.js": { "maxDuration": 90 } }
+}
