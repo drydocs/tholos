@@ -34,12 +34,17 @@ example); see [INTEGRATION.md](INTEGRATION.md#should-you-deploy-your-own-instanc
 | Field | Value |
 | --- | --- |
 | Network | Stellar testnet |
-| Contract id | `CAOSNC2SKQPGT7WHXKQJQ2RL2J7RECXE5QKZFYIMEHYA3DZTOZG76YYI` |
+| Contract id | `CDO4URKADVA3EWMFUREKWZRIVKTJ5CCIUIPWNWTHDB55VWSZN3QI5FCC` |
 | `token` | Native XLM SAC (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`) |
 | `bond_amount` | `50000000` (5 XLM), per `BOND_SIZING.md`'s public-testnet/low-value profile |
-| `challenge_window_secs` | `21600` (6 hours) |
+| `challenge_window_secs` | `600` (10 minutes). Short on purpose, so the whole cycle can be tried in one sitting. Nobody can watch every claim at that pace: use hours or days wherever money depends on the answer |
+| Stall timeout | `86400` (1 day), after which an undecided dispute returns both bonds |
 | `finalize_reward_bps` | `100` (1%) |
-| `resolvers` | `resolver1`/`resolver2`/`resolver3` test identities from this repo's own testnet workflow, a stopgap: they have no real-world accountability behind them yet. Revisit before treating this instance's dispute history as trustworthy long-term. |
+| `resolvers` | Three test keys, all held by the maintainer: they have no real-world accountability behind them. Do not treat this instance's dispute history as evidence of a trustworthy committee. |
+
+This instance replaced an earlier one on 30 December 2026, which could not store
+questions and had never been used. Its claims can be read and challenged at
+[drydocs.github.io/tholos/app](https://drydocs.github.io/tholos/app/).
 
 ## Deploying
 

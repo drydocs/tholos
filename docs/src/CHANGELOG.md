@@ -7,6 +7,14 @@ All notable changes to this project are documented here. Format follows
 
 ### Added
 
+- `tholos`: `assert_claim` stores a yes/no question, and where to check it, next to
+  the bonded answer. `get_answer` returns the question, the final answer and the
+  challenge deadline in one call. `assert_outcome` and `Assertion` are unchanged.
+- `demo-consumer`: `answer_to`, the whole integration in one tested function.
+- `web`: a public page where anyone can read, post, and challenge answers, with a
+  free test account instead of a wallet. Published at `/app/` on the docs site.
+- A new canonical testnet deployment with a 10-minute challenge window.
+
 - `contracts/tholos-v2`: a new, wholly separate contract crate for protocol
   v2 (stake-weighted resolution, design in `docs/src/V2_RESOLUTION.md`),
   never upgraded in place from v1. This first issue (#64) implements the
@@ -247,6 +255,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `tholos-monitor`: works with today's testnet again (stellar-sdk 17.5), and
+  recognizes event names as the network reports them. Every event used to be
+  unknown, so a pause never raised its critical alert.
+- README: protocol v2 is implemented, and the freelance demo never holds funds.
 - `contracts/tholos-v2`: `register` now requires every deposit, first-time
   or a top-up, to meet `policy.min_resolution_bond`. Previously only a
   first-time deposit was checked, so an address with an existing position

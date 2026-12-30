@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { rpc } from "@stellar/stellar-sdk";
 import { nativeToScVal } from "@stellar/stellar-sdk";
+import { classify } from "./events.js";
 import { RetentionGapError, fetchNewEvents, type FetchNewEventsOptions } from "./rpc.js";
 
 /** Builds one raw event shaped like `rpc.Api.EventResponse` closely enough
@@ -55,7 +56,7 @@ const BASE_OPTS: Omit<FetchNewEventsOptions, "cursor" | "startLedger"> = {
 
 test("fetchNewEvents: decodes a single page and stops once it's not full", async () => {
   const server = makeFakeServer([
-    { events: [makeRawEvent("Asserted", { round: "1" })], cursor: "cursor-1" },
+    { events: [makeRawEvent("asserted", { round: "1" })], cursor: "cursor-1" },
   ]);
 
   const result = await fetchNewEvents(server, { ...BASE_OPTS, startLedger: 1, limit: 2 });
@@ -65,6 +66,18 @@ test("fetchNewEvents: decodes a single page and stops once it's not full", async
   assert.deepEqual(result.events[0]?.data, { round: "1" });
   assert.equal(result.nextCursor, "cursor-1");
   assert.equal(result.hitPageCap, false);
+});
+
+test("fetchNewEvents: a pause as the network reports it is classified critical", async () => {
+  const server = makeFakeServer([
+    { events: [makeRawEvent("pause_updated", { paused: true })], cursor: "cursor-1" },
+  ]);
+
+  const { events } = await fetchNewEvents(server, { ...BASE_OPTS, startLedger: 1, limit: 2 });
+
+  const { eventName, data } = events[0]!;
+  assert.equal(eventName, "PauseUpdated");
+  assert.equal(classify(eventName, data).severity, "critical");
 });
 
 test("fetchNewEvents: a page-0 failure throws immediately (nothing decoded yet to preserve)", async () => {

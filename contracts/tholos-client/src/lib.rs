@@ -37,14 +37,21 @@ pub enum Error {
     NotInitialized = 5,
     /// The consumer contract has already been initialized.
     AlreadyInitialized = 6,
+    /// The assertion is about a different question, or was posted without one.
+    WrongQuestion = 7,
+    /// The answer was posted before the event it describes.
+    AnsweredTooEarly = 8,
+    /// The claim is still open or disputed, or its dispute was reclaimed
+    /// without a decision.
+    NoFinalAnswer = 9,
 }
 
 impl Error {
     /// Maps a failure surfaced from a `try_` call against the imported Tholos
     /// client into a consumer contract's own `Error`. Only the variants
-    /// `assert_outcome`/`get_assertion_state` can actually return are named
+    /// `assert_outcome`/`get_assertion_state`/`get_answer` can return are named
     /// explicitly; anything else (a Tholos-side error a consumer doesn't
-    /// expect from those two entry points, or a host-level invocation
+    /// expect from those entry points, or a host-level invocation
     /// failure that never reached Tholos's own error handling at all)
     /// collapses to `InvalidTholosId`, since from a caller's perspective
     /// they all mean the same thing: the call to `tholos_id` didn't work as
@@ -58,6 +65,7 @@ impl Error {
             Err(Ok(tholos::Error::NotInitialized)) => Err(Error::TholosNotInitialized),
             Err(Ok(tholos::Error::Paused)) => Err(Error::TholosPaused),
             Err(Ok(tholos::Error::AssertionNotFound)) => Err(Error::AssertionNotFound),
+            Err(Ok(tholos::Error::ClaimNotFound)) => Err(Error::WrongQuestion),
             Err(Ok(_other_tholos_error)) => Err(Error::InvalidTholosId),
             Err(Err(_invoke_error)) => Err(Error::InvalidTholosId),
         }

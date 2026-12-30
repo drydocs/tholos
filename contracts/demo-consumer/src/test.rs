@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use super::*;
-use soroban_sdk::testutils::Address as _;
+use soroban_sdk::testutils::{Address as _, Ledger as _};
 use soroban_sdk::{token, Vec};
 
 #[test]
@@ -182,4 +182,42 @@ fn test_get_status_fails_for_invalid_tholos_id() {
 
     let result = f.consumer_client.try_get_status(&not_a_tholos_instance, &0);
     assert_eq!(result, Err(Ok(Error::InvalidTholosId)));
+}
+
+#[test]
+fn test_answer_to_returns_only_a_final_answer_to_the_right_question() {
+    let f = Fixture::new();
+    f.initialize_tholos();
+    let asserter = Address::generate(&f.env);
+    token::StellarAssetClient::new(&f.env, &f.token_id).mint(&asserter, &1_000);
+    let question = String::from_str(&f.env, "Did it rain in Lagos on 29 December 2026?");
+    let other = String::from_str(&f.env, "Did it rain in Accra on 29 December 2026?");
+    let source = String::from_str(&f.env, "");
+
+    f.env.ledger().with_mut(|l| l.timestamp = 1_000);
+    let id = f
+        .tholos_client
+        .assert_claim(&asserter, &question, &source, &false);
+    let plain = f.tholos_client.assert_outcome(&asserter, &false);
+    let answer = |id: u64, q: &String, event_time: u64| {
+        f.consumer_client
+            .try_answer_to(&f.tholos_id, &id, q, &event_time)
+    };
+
+    assert_eq!(answer(id, &question, 900), Err(Ok(Error::NoFinalAnswer)));
+
+    f.env.ledger().with_mut(|l| l.timestamp += 1_000_000);
+    f.tholos_client.finalize(&asserter, &id);
+
+    assert_eq!(answer(id, &question, 900), Ok(Ok(false)));
+    assert_eq!(
+        answer(id, &question, 1_001),
+        Err(Ok(Error::AnsweredTooEarly))
+    );
+    assert_eq!(answer(id, &other, 900), Err(Ok(Error::WrongQuestion)));
+    assert_eq!(answer(plain, &question, 900), Err(Ok(Error::WrongQuestion)));
+    assert_eq!(
+        answer(99, &question, 900),
+        Err(Ok(Error::AssertionNotFound))
+    );
 }

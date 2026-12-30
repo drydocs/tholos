@@ -35,7 +35,7 @@ test("classify: liveness events added upstream after the issue was filed are als
 });
 
 test("classify: ordinary protocol lifecycle events are info", () => {
-  for (const name of ["Asserted", "Disputed", "Finalized", "Resolved"]) {
+  for (const name of ["Asserted", "Claimed", "Disputed", "Finalized", "Resolved"]) {
     assert.equal(classify(name, {}).severity, "info", name);
   }
 });

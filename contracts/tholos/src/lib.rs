@@ -1,7 +1,8 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Env, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Env,
+    String, Vec,
 };
 
 #[contractevent]
@@ -10,6 +11,16 @@ pub struct Asserted {
     pub id: u64,
     pub asserter: Address,
     pub outcome: bool,
+}
+
+/// Published by `assert_claim` right after `Asserted`, so an indexer can show
+/// what the assertion is about without a second read.
+#[contractevent]
+pub struct Claimed {
+    #[topic]
+    pub id: u64,
+    pub question: String,
+    pub source: String,
 }
 
 #[contractevent]
@@ -184,6 +195,38 @@ pub struct Assertion {
     pub finalizer: Option<Address>,
 }
 
+/// What an assertion is about, in plain words. Written once by
+/// `assert_claim` and never changed, so everyone who reads, disputes, or votes
+/// on the assertion sees the same text the asserter signed.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Claim {
+    /// A yes/no question. `Assertion.outcome` is the asserter's answer to it.
+    pub question: String,
+    /// Where anyone can check the answer: a URL, or the name of a publication.
+    /// Empty when the asserter gave none. Never verified by the contract.
+    pub source: String,
+}
+
+/// Everything a consumer needs to act on an answer, from one call to
+/// `get_answer`.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Answer {
+    pub question: String,
+    pub source: String,
+    /// The final answer. `None` while the claim can still change, and also
+    /// when a stalled dispute was reclaimed: `status` is `Resolved` then, and
+    /// the question has no answer.
+    pub answer: Option<bool>,
+    pub status: Status,
+    /// When the claim was posted. Compare it with the time of the event before
+    /// trusting an answer: a claim posted earlier than that was a guess.
+    pub asked_at: u64,
+    /// The last moment `dispute` is accepted.
+    pub challenge_ends_at: u64,
+}
+
 #[contracttype]
 pub enum DataKey {
     Admin,
@@ -213,6 +256,10 @@ pub enum DataKey {
     /// (#184). `None` means the assertion was disputed before this upgrade
     /// or is still pending; `Some(ts)` is the ledger timestamp at dispute.
     DisputedAt(u64),
+    /// The question behind assertion `u64`. A separate key for the same reason
+    /// as `DisputedAt`: `Assertion` keeps its shape. Absent for assertions
+    /// posted with `assert_outcome`.
+    Claim(u64),
 }
 
 #[contracterror]
@@ -264,6 +311,12 @@ pub enum Error {
     SelfVote = 27,
     /// The token transfer did not result in the expected balance change.
     TokenTransferMismatch = 28,
+    /// `question` was empty or longer than `MAX_QUESTION_BYTES`, or `source`
+    /// was longer than `MAX_SOURCE_BYTES`.
+    InvalidClaim = 29,
+    /// The assertion exists but was posted with `assert_outcome`, so the
+    /// contract does not know what it is about.
+    ClaimNotFound = 30,
 }
 
 const DAY_IN_LEDGERS: u32 = 17280;
@@ -291,6 +344,12 @@ const MAX_STALL_TIMEOUT_SECS: u64 = 7 * 24 * 60 * 60;
 /// disputed assertion (see `Assertion.resolvers`), so an unbounded size
 /// would grow the storage and iteration cost of every future dispute.
 const MAX_RESOLVERS: u32 = 21;
+
+/// Limits on the text `assert_claim` stores, in UTF-8 bytes. Enough for one
+/// precise question and one link, while keeping the storage an asserter can
+/// add per assertion small and fixed.
+pub const MAX_QUESTION_BYTES: u32 = 280;
+pub const MAX_SOURCE_BYTES: u32 = 200;
 
 /// The reward is expressed in basis points of the bond. Capping at 1000 bps
 /// (10 %) keeps the incentive meaningful without allowing a deployment to
@@ -1016,17 +1075,55 @@ impl Tholos {
     }
 
     /// Posts a bonded claim about an outcome. Returns the new assertion id.
+    ///
+    /// The contract does not learn what the claim is about: the caller has to
+    /// keep that mapping. Use `assert_claim` to record the question on-chain.
     pub fn assert_outcome(env: Env, asserter: Address, outcome: bool) -> Result<u64, Error> {
-        Self::require_not_paused(&env)?;
-        asserter.require_auth();
-        Self::touch_instance_ttl(&env);
+        Self::open_assertion(&env, asserter, outcome, None)
+    }
 
-        let bond_amount: i128 = Self::get(&env, &DataKey::BondAmount)?;
+    /// Posts a bonded answer to a yes/no question and stores the question next
+    /// to it. Returns the new assertion id, which works with `dispute`,
+    /// `resolve`, and `finalize` like any other.
+    ///
+    /// `asserter` signs the text along with the answer, and nothing can change
+    /// it afterwards. The same question may be posted more than once, so a
+    /// consumer must decide which id it accepts; see INTEGRATION.md.
+    ///
+    /// Fails with `InvalidClaim` if `question` is empty or either text is over
+    /// its limit.
+    pub fn assert_claim(
+        env: Env,
+        asserter: Address,
+        question: String,
+        source: String,
+        outcome: bool,
+    ) -> Result<u64, Error> {
+        if question.is_empty()
+            || question.len() > MAX_QUESTION_BYTES
+            || source.len() > MAX_SOURCE_BYTES
+        {
+            return Err(Error::InvalidClaim);
+        }
+        Self::open_assertion(&env, asserter, outcome, Some(Claim { question, source }))
+    }
+
+    fn open_assertion(
+        env: &Env,
+        asserter: Address,
+        outcome: bool,
+        claim: Option<Claim>,
+    ) -> Result<u64, Error> {
+        Self::require_not_paused(env)?;
+        asserter.require_auth();
+        Self::touch_instance_ttl(env);
+
+        let bond_amount: i128 = Self::get(env, &DataKey::BondAmount)?;
 
         // The new id is reserved and the assertion written before the
         // external token transfer below, so a reentrant call during the
         // transfer can't be allocated the same not-yet-incremented id.
-        let id: u64 = Self::get(&env, &DataKey::NextId)?;
+        let id: u64 = Self::get(env, &DataKey::NextId)?;
         env.storage().instance().set(&DataKey::NextId, &(id + 1));
         let assertion = Assertion {
             asserter: asserter.clone(),
@@ -1039,46 +1136,58 @@ impl Tholos {
 
             votes_for_outcome: 0,
             votes_against_outcome: 0,
-            voted: Vec::new(&env),
-            resolvers: Vec::new(&env),
+            voted: Vec::new(env),
+            resolvers: Vec::new(env),
             finalizer: None,
         };
-        Self::set_assertion(&env, id, &assertion);
+        // Before `set_assertion`, which extends the claim's TTL with its own.
+        if let Some(claim) = &claim {
+            env.storage().persistent().set(&DataKey::Claim(id), claim);
+        }
+        Self::set_assertion(env, id, &assertion);
         // Initialize escrow before the external token transfer.
         // This ensures a reentrant dispute accounts only for the amount
         // actually received, rather than falling back to the nominal bond.
-        Self::set_assertion_escrow(&env, id, 0);
+        Self::set_assertion_escrow(env, id, 0);
 
-        let token_id: Address = Self::get(&env, &DataKey::Token)?;
-        let token_client = token::Client::new(&env, &token_id);
-        let received = Self::transfer_in(&env, &token_client, &asserter, bond_amount)?;
+        let token_id: Address = Self::get(env, &DataKey::Token)?;
+        let token_client = token::Client::new(env, &token_id);
+        let received = Self::transfer_in(env, &token_client, &asserter, bond_amount)?;
 
         // The token transfer is an external call and may re-enter Tholos.
         // Reload the assertion so a reentrant dispute cannot be overwritten
         // by the stale pre-transfer snapshot.
-        let current_assertion = Self::get_assertion(&env, id)?;
+        let current_assertion = Self::get_assertion(env, id)?;
 
         if current_assertion.status == Status::Pending
             || current_assertion.status == Status::Disputed
         {
             let mut updated_assertion = current_assertion.clone();
             updated_assertion.bond = received;
-            Self::set_assertion(&env, id, &updated_assertion);
+            Self::set_assertion(env, id, &updated_assertion);
         }
 
         // Add this deposit to whatever escrow was already recorded.
         // In a reentrant dispute, the disputer's deposit is already there.
-        let escrow = Self::get_assertion_escrow(&env, id, &current_assertion)
+        let escrow = Self::get_assertion_escrow(env, id, &current_assertion)
             .checked_add(received)
             .ok_or(Error::TokenTransferMismatch)?;
 
-        Self::set_assertion_escrow(&env, id, escrow);
+        Self::set_assertion_escrow(env, id, escrow);
         Asserted {
             id,
             asserter,
             outcome,
         }
-        .publish(&env);
+        .publish(env);
+        if let Some(Claim { question, source }) = claim {
+            Claimed {
+                id,
+                question,
+                source,
+            }
+            .publish(env);
+        }
 
         Ok(id)
     }
@@ -1348,6 +1457,30 @@ impl Tholos {
         Self::get_assertion(&env, id)
     }
 
+    /// Reads a question and its answer in one call. `answer` is `Some` only once
+    /// the assertion is final.
+    ///
+    /// Fails with `AssertionNotFound` for an unknown id, and with
+    /// `ClaimNotFound` for an assertion posted without a question.
+    pub fn get_answer(env: Env, id: u64) -> Result<Answer, Error> {
+        let assertion = Self::get_assertion(&env, id)?;
+        let claim: Claim = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Claim(id))
+            .ok_or(Error::ClaimNotFound)?;
+        let window: u64 = Self::get(&env, &DataKey::ChallengeWindow)?;
+
+        Ok(Answer {
+            question: claim.question,
+            source: claim.source,
+            answer: assertion.final_outcome,
+            status: assertion.status,
+            asked_at: assertion.opened_at,
+            challenge_ends_at: assertion.opened_at + window,
+        })
+    }
+
     fn get_assertion(env: &Env, id: u64) -> Result<Assertion, Error> {
         env.storage()
             .persistent()
@@ -1367,6 +1500,15 @@ impl Tholos {
             ASSERTION_LIFETIME_THRESHOLD,
             ASSERTION_BUMP_AMOUNT,
         );
+        // The question has to stay readable for as long as its answer.
+        let claim_key = DataKey::Claim(id);
+        if env.storage().persistent().has(&claim_key) {
+            env.storage().persistent().extend_ttl(
+                &claim_key,
+                ASSERTION_LIFETIME_THRESHOLD,
+                ASSERTION_BUMP_AMOUNT,
+            );
+        }
     }
 
     fn get_assertion_escrow(env: &Env, id: u64, assertion: &Assertion) -> i128 {

@@ -47,6 +47,16 @@ export async function getLatestLedgerSequence(
   return sequence;
 }
 
+/** `#[contractevent]` publishes a struct's name in snake_case:
+ * `PauseUpdated` arrives as `pause_updated`. The registry in events.ts and
+ * the contracts both use the struct's name, so convert back to it here. */
+export function toEventName(topic: unknown): string {
+  return String(topic)
+    .split("_")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("");
+}
+
 function decodeEvent(
   deployment: Deployment,
   contractId: string,
@@ -54,10 +64,10 @@ function decodeEvent(
 ): DecodedEvent {
   const topics = event.topic.map((t) => scValToNative(t));
   // Every event emitted through soroban-sdk's `#[contractevent]` macro
-  // carries the struct name as its first topic (see e.g. `Asserted`,
-  // `PauseUpdated` in contracts/tholos/src/lib.rs) — that's `eventName`
-  // here. The rest of `topic` (fields marked `#[topic]` after the first)
-  // are kept in `topics`, separate from `data` (the non-topic fields,
+  // carries the struct name, in snake_case, as its first topic (see e.g.
+  // `Asserted`, `PauseUpdated` in contracts/tholos/src/lib.rs) — that's
+  // `eventName` here. The rest of `topic` (fields marked `#[topic]` after
+  // the first) are kept in `topics`, separate from `data` (the non-topic fields,
   // Soroban RPC's `value`).
   const [eventName, ...restTopics] = topics;
   return {
@@ -67,7 +77,7 @@ function decodeEvent(
     ledger: event.ledger,
     ledgerClosedAt: event.ledgerClosedAt,
     txHash: event.txHash,
-    eventName: typeof eventName === "string" ? eventName : String(eventName),
+    eventName: toEventName(eventName),
     topics: restTopics,
     data: scValToNative(event.value),
   };

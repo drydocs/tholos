@@ -7,7 +7,7 @@ document should be updated alongside any change to the public interface.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Pending: assert_outcome
+    [*] --> Pending: assert_claim or assert_outcome
     Pending --> Disputed: dispute
     Pending --> Resolved: finalize<br/>(challenge window elapsed,<br/>bond split between asserter and finalizer)
     Disputed --> Resolved: resolve<br/>(majority reached,<br/>winner paid both bonds)
@@ -40,6 +40,28 @@ State of an assertion: `Pending`, `Disputed`, or `Resolved`.
 | `resolvers` | `Vec<Address>` | The resolver committee snapshotted at dispute time; empty until `dispute` is called. See `resolve` below. |
 | `finalizer` | `Option<Address>` | Who called `finalize`, if the assertion was finalized (not resolved via `resolve`). `None` until `finalize` is called; always `Some(caller)` after — the caller must authorize unconditionally, so this is always a verified address once set. |
 
+### `Claim`
+
+What an assertion is about. Stored under its own key by `assert_claim`, and never
+changed.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `question` | `String` | A yes/no question, 1 to 280 bytes of UTF-8 |
+| `source` | `String` | Where anyone can check the answer, up to 200 bytes. May be empty. Never verified |
+
+### `Answer`
+
+Returned by `get_answer`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `question` / `source` | `String` | As stored in the `Claim` |
+| `answer` | `Option<bool>` | The final answer. `None` while the claim can still change, and also after `reclaim_stalled_dispute`, when `status` is `Resolved` but nobody decided |
+| `status` | `Status` | Current state |
+| `asked_at` | `u64` | When the claim was posted. An answer posted before the event it describes was a guess |
+| `challenge_ends_at` | `u64` | The last moment `dispute` is accepted |
+
 ### `Error`
 
 | Variant | Meaning |
@@ -71,6 +93,8 @@ State of an assertion: `Pending`, `Disputed`, or `Resolved`.
 | `StallTimeoutNotConfigured` | `reclaim_stalled_dispute` was called with no stall timeout configured (or on a pre-upgrade dispute with no `DisputedAt` entry) |
 | `DisputeNotStalled` | `reclaim_stalled_dispute` was called before the stall timeout elapsed since the dispute opened |
 | `TokenTransferMismatch` | An incoming token transfer didn't increase the contract's balance (non-positive or overflowing received amount), or an escrow/balance arithmetic overflow |
+| `InvalidClaim` | `question` is empty or over 280 bytes, or `source` is over 200 bytes |
+| `ClaimNotFound` | `get_answer` was called for an assertion posted with `assert_outcome`, which has no question |
 
 ## Functions
 
@@ -199,6 +223,15 @@ assertion keeps its snapshot. Emits `PauseUpdated`.
 Pause is an incident-control tool, not an atomic retirement gate: it can delay a
 legitimate uncontested claim from finalizing for as long as the pause lasts.
 
+### `assert_claim(asserter, question, source, outcome) -> u64`
+
+Posts a bonded answer to a yes/no question and stores the question with it.
+Otherwise the same as `assert_outcome`: same bond, same ids, and `dispute`,
+`resolve`, and `finalize` treat both alike. `asserter`'s signature covers the
+text, so nobody can relay the answer under another question. The contract does
+not stop the same question from being posted twice. Fails with `InvalidClaim` or
+`Paused`. Emits `Asserted`, then `Claimed`.
+
 ### `assert_outcome(asserter, outcome) -> u64`
 
 Posts a bonded claim. Transfers `bond_amount` from `asserter` to the contract.
@@ -254,6 +287,11 @@ emitted, and the function returns `Some(final_outcome)`.
 
 Read-only lookup. Fails with `AssertionNotFound` if the id doesn't exist.
 
+### `get_answer(id) -> Answer`
+
+Read-only lookup of a question and its answer in one call. Fails with
+`AssertionNotFound`, or with `ClaimNotFound` if the assertion has no question.
+
 ## Security notes
 
 `assert_outcome`, `dispute`, `finalize`, and `resolve` each write their state
@@ -286,7 +324,8 @@ Every write to an assertion's persistent storage entry (in `assert_outcome`,
 `challenge_window_secs` is capped at 7 days: it leaves comfortable headroom within
 that 30-day bump for the window to elapse and for `finalize`, `dispute`, or a
 resolver's `resolve` to actually be called afterward, without the ledger entry
-being archived first. `contracts/tholos/src/test.rs::test_assertion_storage_ttl_is_extended_on_every_write`
+being archived first. A claim's question is extended together with its assertion.
+`contracts/tholos/src/test.rs::test_assertion_storage_ttl_is_extended_on_every_write`
 verifies the TTL is actually extended on write, not just claimed in a comment.
 
 ## Events
@@ -297,7 +336,8 @@ history without polling `get_assertion_state`:
 
 | Event | Emitted by | Fields |
 | --- | --- | --- |
-| `Asserted` | `assert_outcome` | `id`, `asserter`, `outcome` |
+| `Asserted` | `assert_outcome`, `assert_claim` | `id`, `asserter`, `outcome` |
+| `Claimed` | `assert_claim` | `id`, `question`, `source` |
 | `Disputed` | `dispute` | `id`, `disputer` |
 | `Finalized` | `finalize` | `id`, `outcome`, `finalizer` (`Address`), `reward` |
 | `Resolved` | `resolve`, once a majority is reached | `id`, `outcome` |

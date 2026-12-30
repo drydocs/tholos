@@ -1,6 +1,9 @@
 # V2 canonical claim identifier and evidence convention
 
-> **Status:** Accepted; design-only, not implemented.
+> **Status:** Accepted for v2; design-only there, not implemented. V1 since
+> gained `assert_claim`, which stores the question itself instead of a hash: a
+> question is short enough to keep on-chain, and then there is no document to
+> lose and nothing to compare.
 >
 > **Tracking:** [Issue #76](https://github.com/drydocs/tholos/issues/76).
 >

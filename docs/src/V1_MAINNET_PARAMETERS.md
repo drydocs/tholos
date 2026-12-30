@@ -181,13 +181,11 @@ anything the contract or network expose. What can be stated concretely:
 
 ### The canonical testnet deployment's own window is informative, not exemplary
 
-[DEPLOYMENT.md](DEPLOYMENT.md#canonical-testnet-deployment) uses `21600`
-(6 hours) for the canonical testnet instance. That sits within the automated-
-monitoring range above, but the canonical deployment's resolvers are
-`resolver1`/`resolver2`/`resolver3` test identities with, per DEPLOYMENT.md's
-own words, "no real-world accountability behind them yet." Its window
-choice reflects testnet convenience, not a production recommendation either.
-Don't copy it directly into a mainnet `initialize` call without reasoning
+[DEPLOYMENT.md](DEPLOYMENT.md#canonical-testnet-deployment) uses `600` (10 minutes)
+for the canonical testnet instance, far below the ranges above, so that the whole
+cycle can be tried in one sitting. Its resolvers are test keys with no real-world
+accountability behind them. Neither choice is a production recommendation: don't
+copy them into a mainnet `initialize` call without reasoning
 through the monitoring tier above for your specific deployment.
 
 ## Part 3: resolver committee size and composition

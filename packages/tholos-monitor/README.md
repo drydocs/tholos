@@ -62,7 +62,7 @@ assigned in `src/events.ts`:
 | --- | --- | --- |
 | `critical` | `PauseUpdated` (paused=true only), `AdminUpdated`, `AdminRotationProposed`, `RotationCancelled`, `StalledDisputeReclaimed` | `PauseUpdated` (paused=true only), `AdminUpdated`, `RoundCancelled`, `RoundVoided` |
 | `warning` | `BondAmountUpdated`, `ResolversUpdated`, `RotationProposed`, `RotationExecuted`, `StallTimeoutUpdated` | — |
-| `info` | `Asserted`, `Disputed`, `Finalized`, `Resolved`, `PauseUpdated` (paused=false) | `Asserted`, `Disputed`, `Finalized`, `Resolved`, `PositionFunded`, `RevealOpened`, `Revealed`, `Settled`, `DustCredited`, `Withdrawn` |
+| `info` | `Asserted`, `Claimed`, `Disputed`, `Finalized`, `Resolved`, `PauseUpdated` (paused=false) | `Asserted`, `Disputed`, `Finalized`, `Resolved`, `PositionFunded`, `RevealOpened`, `Revealed`, `Settled`, `DustCredited`, `Withdrawn` |
 
 `PauseUpdated` is classified from its payload, not statically: pausing is
 the incident, unpausing is the incident ending.

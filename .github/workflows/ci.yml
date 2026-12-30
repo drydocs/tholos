@@ -128,6 +128,38 @@ jobs:
         working-directory: demos/freelance-escrow
         run: pnpm build
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            packages/tholos-sdk/pnpm-lock.yaml
+            web/pnpm-lock.yaml
+
+      # Same reason as the demo job: web links the SDK's built dist/.
+      - name: Build tholos-sdk
+        working-directory: packages/tholos-sdk
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install, lint, test and build
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm test
+          pnpm build
+
   sdk:
     runs-on: ubuntu-latest
     steps:

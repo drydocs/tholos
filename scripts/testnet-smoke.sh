@@ -56,9 +56,10 @@ stellar contract invoke --id "$CONTRACT" --source deployer --network "$NETWORK" 
   --resolvers "[\"$R1\",\"$R2\",\"$R3\"]" \
   --finalize_reward_bps 0 >/dev/null
 
-log "Posting assertion (outcome = true)"
-ID=$(stellar contract invoke --id "$CONTRACT" --source asserter --network "$NETWORK" -- assert_outcome \
-  --asserter "$ASSERTER" --outcome true 2>/dev/null | tail -1)
+log "Posting an answer to a question (answer = yes)"
+QUESTION="Is this a smoke test that expects to be overruled?"
+ID=$(stellar contract invoke --id "$CONTRACT" --source asserter --network "$NETWORK" -- assert_claim \
+  --asserter "$ASSERTER" --question "$QUESTION" --source "scripts/testnet-smoke.sh" --outcome true 2>/dev/null | tail -1)
 log "Assertion id: $ID"
 
 log "Disputing assertion"
@@ -90,7 +91,13 @@ if ! echo "$STATE" | grep -q '"Resolved"'; then
   exit 1
 fi
 
-log "PASS: dispute resolved correctly, disputer paid both bonds"
+ANSWER=$(stellar contract invoke --id "$CONTRACT" --source deployer --network "$NETWORK" -- get_answer --id "$ID")
+if ! echo "$ANSWER" | grep -qF "$QUESTION" || ! echo "$ANSWER" | grep -q '"answer":false'; then
+  echo "FAIL: expected the question with the answer corrected to false, got: $ANSWER"
+  exit 1
+fi
+
+log "PASS: dispute resolved correctly, disputer paid both bonds, answer corrected"
 
 log "Generating a 4th identity to rotate into the committee"
 R4=$(gen_key resolver4)
