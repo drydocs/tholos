@@ -79,6 +79,10 @@ const REGISTRY: Record<string, { severity: Severity; description: string }> = {
 
   // --- Ordinary protocol lifecycle: expected traffic, not incidents.
   Asserted: { severity: "info", description: "New assertion posted." },
+  Claimed: {
+    severity: "info",
+    description: "The question behind a new assertion was recorded.",
+  },
   Disputed: { severity: "info", description: "An assertion was disputed." },
   Finalized: {
     severity: "info",
