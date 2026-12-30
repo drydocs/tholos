@@ -4,7 +4,7 @@
 //! own dispute resolution logic. Exists to validate the pattern documented in
 //! INTEGRATION.md actually compiles and works, not as a production contract.
 
-use soroban_sdk::{contract, contractimpl, Address, Env};
+use soroban_sdk::{contract, contractimpl, Address, Env, String};
 use tholos_client::{tholos, Error};
 
 #[contract]
@@ -42,6 +42,31 @@ impl DemoConsumer {
     pub fn get_status(env: Env, tholos_id: Address, id: u64) -> Result<tholos::Assertion, Error> {
         let client = tholos::Client::new(&env, &tholos_id);
         Error::from_tholos_call(client.try_get_assertion_state(&id))
+    }
+
+    /// The whole oracle integration in one call: the final yes/no answer to
+    /// `question`, or an error saying why there isn't one yet.
+    ///
+    /// Anyone can post any question to Tholos, so an id alone proves nothing.
+    /// This checks that the id really is about `question`, and that it was
+    /// posted after `event_time`: an answer posted before the event was a
+    /// guess, even if nobody disputed it.
+    pub fn answer_to(
+        env: Env,
+        tholos_id: Address,
+        id: u64,
+        question: String,
+        event_time: u64,
+    ) -> Result<bool, Error> {
+        let client = tholos::Client::new(&env, &tholos_id);
+        let claim = Error::from_tholos_call(client.try_get_answer(&id))?;
+        if claim.question != question {
+            return Err(Error::WrongQuestion);
+        }
+        if claim.asked_at < event_time {
+            return Err(Error::AnsweredTooEarly);
+        }
+        claim.answer.ok_or(Error::NoFinalAnswer)
     }
 }
 

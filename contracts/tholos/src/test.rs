@@ -2865,3 +2865,233 @@ mod stalled_dispute {
         assert_eq!(state.final_outcome, None);
     }
 }
+
+mod claims {
+    use super::*;
+
+    const QUESTION: &str = "Did Brazil beat Ghana on 29 December 2026?";
+    const SOURCE: &str = "https://example.com/results";
+
+    fn text(f: &Fixture, s: &str) -> String {
+        String::from_str(&f.env, s)
+    }
+
+    fn ask(f: &Fixture, asserter: &Address, answer: bool) -> u64 {
+        f.client
+            .assert_claim(asserter, &text(f, QUESTION), &text(f, SOURCE), &answer)
+    }
+
+    #[test]
+    fn test_claim_publishes_the_question_after_asserted() {
+        let f = Fixture::new();
+        let asserter = f.funded_address();
+        let id = ask(&f, &asserter, true);
+
+        assert_eq!(
+            f.env.events().all().filter_by_contract(&f.client.address),
+            [
+                Asserted {
+                    id,
+                    asserter,
+                    outcome: true,
+                }
+                .to_xdr(&f.env, &f.client.address),
+                Claimed {
+                    id,
+                    question: text(&f, QUESTION),
+                    source: text(&f, SOURCE),
+                }
+                .to_xdr(&f.env, &f.client.address),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_answer_is_withheld_until_the_window_closes() {
+        let f = Fixture::new();
+        let asserter = f.funded_address();
+        let asked_at = f.env.ledger().timestamp();
+        let id = ask(&f, &asserter, true);
+        assert_eq!(f.token.balance(&asserter), DEFAULT_MINT - DEFAULT_BOND);
+
+        let open = Answer {
+            question: text(&f, QUESTION),
+            source: text(&f, SOURCE),
+            answer: None,
+            status: Status::Pending,
+            asked_at,
+            challenge_ends_at: asked_at + DEFAULT_WINDOW,
+        };
+        assert_eq!(f.client.get_answer(&id), open);
+
+        // Past the window but not finalized: still no answer to act on.
+        f.advance_past_window();
+        assert_eq!(f.client.get_answer(&id), open);
+
+        f.client.finalize(&f.generate(), &id);
+        assert_eq!(
+            f.client.get_answer(&id),
+            Answer {
+                answer: Some(true),
+                status: Status::Resolved,
+                ..open
+            }
+        );
+        assert_eq!(f.token.balance(&asserter), DEFAULT_MINT);
+    }
+
+    #[test]
+    fn test_a_wrong_answer_is_corrected_by_the_committee() {
+        let f = Fixture::new();
+        let asserter = f.funded_address();
+        let disputer = f.funded_address();
+        let id = ask(&f, &asserter, false);
+
+        f.client.dispute(&disputer, &id);
+        let disputed = f.client.get_answer(&id);
+        assert_eq!((disputed.status, disputed.answer), (Status::Disputed, None));
+
+        f.client.resolve(&f.resolvers.get_unchecked(0), &id, &false);
+        assert_eq!(f.client.get_answer(&id).answer, None);
+        f.client.resolve(&f.resolvers.get_unchecked(1), &id, &false);
+
+        let resolved = f.client.get_answer(&id);
+        assert_eq!(resolved.question, text(&f, QUESTION));
+        assert_eq!(resolved.answer, Some(true));
+        assert_eq!(f.token.balance(&disputer), DEFAULT_MINT + DEFAULT_BOND);
+        assert_eq!(f.token.balance(&asserter), DEFAULT_MINT - DEFAULT_BOND);
+    }
+
+    #[test]
+    fn test_a_reclaimed_dispute_leaves_the_question_unanswered() {
+        let f = Fixture::new();
+        f.client.set_stall_timeout(&DEFAULT_WINDOW);
+        let id = ask(&f, &f.funded_address(), true);
+        f.client.dispute(&f.funded_address(), &id);
+        f.advance_past_window();
+        f.client.reclaim_stalled_dispute(&f.generate(), &id);
+
+        let void = f.client.get_answer(&id);
+        assert_eq!((void.status, void.answer), (Status::Resolved, None));
+    }
+
+    #[test]
+    fn test_claim_text_limits() {
+        let f = Fixture::new();
+        let asserter = f.funded_address();
+        let post = |question: usize, source: usize| {
+            f.client.try_assert_claim(
+                &asserter,
+                &text(&f, &"q".repeat(question)),
+                &text(&f, &"s".repeat(source)),
+                &true,
+            )
+        };
+        let (q, s) = (MAX_QUESTION_BYTES as usize, MAX_SOURCE_BYTES as usize);
+
+        assert_eq!(post(0, 0), Err(Ok(Error::InvalidClaim)));
+        assert_eq!(post(q + 1, 0), Err(Ok(Error::InvalidClaim)));
+        assert_eq!(post(1, s + 1), Err(Ok(Error::InvalidClaim)));
+        assert_eq!(f.token.balance(&asserter), DEFAULT_MINT);
+
+        // A rejected claim uses up no id.
+        assert_eq!(post(q, s), Ok(Ok(0)));
+        assert_eq!(post(1, 0), Ok(Ok(1)));
+    }
+
+    #[test]
+    fn test_claims_and_plain_assertions_share_ids_but_not_answers() {
+        let f = Fixture::new();
+        let asserter = f.funded_address();
+        let plain = f.client.assert_outcome(&asserter, &true);
+        let claim = ask(&f, &asserter, true);
+
+        assert_eq!((plain, claim), (0, 1));
+        assert_eq!(
+            f.client.try_get_answer(&plain),
+            Err(Ok(Error::ClaimNotFound))
+        );
+        assert_eq!(
+            f.client.try_get_answer(&2),
+            Err(Ok(Error::AssertionNotFound))
+        );
+    }
+
+    #[test]
+    fn test_paused_blocks_claims() {
+        let f = Fixture::new();
+        f.client.set_paused(&true);
+        assert_eq!(
+            f.client.try_assert_claim(
+                &f.funded_address(),
+                &text(&f, QUESTION),
+                &text(&f, SOURCE),
+                &true
+            ),
+            Err(Ok(Error::Paused))
+        );
+    }
+
+    /// The signature covers the question, so nobody can relay an asserter's
+    /// answer under a different one.
+    #[test]
+    fn test_the_asserter_signs_the_question() {
+        let f = Fixture::new();
+        let asserter = f.funded_address();
+        let id = ask(&f, &asserter, true);
+        let bond = MockAuthInvoke {
+            contract: &f.token_id,
+            fn_name: "transfer",
+            args: (asserter.clone(), f.client.address.clone(), DEFAULT_BOND).into_val(&f.env),
+            sub_invokes: &[],
+        };
+        let signed = MockAuthInvoke {
+            contract: &f.client.address,
+            fn_name: "assert_claim",
+            args: (asserter.clone(), text(&f, QUESTION), text(&f, SOURCE), true).into_val(&f.env),
+            sub_invokes: &[bond],
+        };
+        let auth = [MockAuth {
+            address: &asserter,
+            invoke: &signed,
+        }];
+
+        assert!(f
+            .client
+            .mock_auths(&auth)
+            .try_assert_claim(
+                &asserter,
+                &text(&f, "Did Ghana beat Brazil?"),
+                &text(&f, SOURCE),
+                &true
+            )
+            .is_err());
+        assert_eq!(
+            f.client.mock_auths(&auth).assert_claim(
+                &asserter,
+                &text(&f, QUESTION),
+                &text(&f, SOURCE),
+                &true
+            ),
+            id + 1
+        );
+    }
+
+    /// Finalizing renews the question's TTL together with the assertion's.
+    #[test]
+    fn test_the_question_lives_as_long_as_its_answer() {
+        let f = Fixture::new();
+        let id = ask(&f, &f.funded_address(), true);
+        f.env.ledger().with_mut(|l| {
+            l.timestamp += DEFAULT_WINDOW + 1;
+            l.sequence_number += 2 * DAY_IN_LEDGERS;
+        });
+        f.client.finalize(&f.generate(), &id);
+
+        f.env.as_contract(&f.client.address, || {
+            let ttl = |key: DataKey| f.env.storage().persistent().get_ttl(&key);
+            assert_eq!(ttl(DataKey::Claim(id)), ASSERTION_BUMP_AMOUNT);
+            assert_eq!(ttl(DataKey::Claim(id)), ttl(DataKey::Assertion(id)));
+        });
+    }
+}
