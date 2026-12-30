@@ -10,6 +10,7 @@ on:
       - "SECURITY.md"
       - "web/**"
       - "packages/tholos-sdk/**"
+      - "packages/tholos-agent/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -63,6 +64,7 @@ jobs:
           fi
           export VITE_THOLOS_CONTRACT_ID
           (cd packages/tholos-sdk && pnpm install --frozen-lockfile && pnpm build)
+          (cd packages/tholos-agent && pnpm install --frozen-lockfile && pnpm build)
           (cd web && pnpm install --frozen-lockfile && pnpm build)
           cp -r web/dist docs/html/app
 

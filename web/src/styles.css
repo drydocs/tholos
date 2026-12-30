@@ -195,9 +195,12 @@ button.quiet {
   display: grid;
   gap: 1.1rem;
 }
-.ask {
+.ask,
+.ask form {
   display: grid;
   gap: 1.1rem;
+}
+.ask {
   padding: 1.5rem;
   border-radius: 1rem;
   background: var(--surface);
@@ -210,7 +213,7 @@ button.quiet {
   font-weight: 500;
 }
 .ask textarea,
-.ask input[type="text"] {
+.ask input:not([type="radio"]) {
   width: 100%;
   font: inherit;
   font-weight: 400;
@@ -262,6 +265,42 @@ button.quiet {
 .ask fieldset input:focus-visible + span {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+.hero details .ask {
+  margin-top: 1rem;
+}
+.small {
+  font-size: 0.9rem;
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.examples p {
+  flex-basis: 100%;
+}
+.examples button {
+  text-align: start;
+  color: var(--ink);
+}
+.result {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.exact {
+  font-weight: 600;
+}
+.verdict {
+  font-size: 1.3rem;
+}
+.recheck {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
 }
 .error {
   font-size: 0.95rem;

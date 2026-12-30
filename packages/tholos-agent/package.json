@@ -1,0 +1,33 @@
+{
+  "name": "tholos-agent",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Turns a plain question into an exact check against a trusted source, runs it, and posts the answer to Tholos.",
+  "license": "MIT",
+  "type": "module",
+  "files": ["dist", "README.md"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./checks": { "types": "./dist/checks.d.ts", "default": "./dist/checks.js" },
+    "./oracle": { "types": "./dist/oracle.d.ts", "default": "./dist/oracle.js" }
+  },
+  "bin": { "tholos-agent": "./dist/cli.js" },
+  "scripts": {
+    "build": "tsc -p .",
+    "lint": "oxlint",
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "tholos-sdk": "file:../tholos-sdk",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "oxlint": "^1.75.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.9.3"
+  },
+  "engines": { "node": ">=22" }
+}

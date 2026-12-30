@@ -17,6 +17,7 @@
     "@stellar/stellar-sdk": "^17.5.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "tholos-agent": "file:../packages/tholos-agent",
     "tholos-sdk": "file:../packages/tholos-sdk"
   },
   "devDependencies": {

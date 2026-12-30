@@ -13,6 +13,12 @@ All notable changes to this project are documented here. Format follows
 - `demo-consumer`: `answer_to`, the whole integration in one tested function.
 - `web`: a public page where anyone can read, post, and challenge answers, with a
   free test account instead of a wallet. Published at `/app/` on the docs site.
+- `packages/tholos-agent`: turns a plain question into an exact check, runs it against
+  a fixed list of sources, and writes the question for the ledger. The check is stored
+  in the answer's source, so `recheck` can repeat it, and `watch` challenges answers
+  their own source contradicts. Library, command line and web API.
+- `web`: ask in plain words with your own Claude API key, or try an example without
+  one. "Check this answer now" repeats the check behind an answer in the browser.
 - A new canonical testnet deployment with a 10-minute challenge window.
 
 - `contracts/tholos-v2`: a new, wholly separate contract crate for protocol

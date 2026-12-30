@@ -12,6 +12,7 @@ import {
 } from "../lib/claims";
 import { CONTRACT_ID } from "../lib/config";
 import type { Settings } from "../lib/ledger";
+import { Recheck } from "./Recheck";
 import { Ring } from "./Ring";
 
 export type ClaimAction =
@@ -69,6 +70,8 @@ export function ClaimPage({
             )}
           </p>
         ) : null}
+
+        <Recheck claim={claim} />
 
         <div className="actions">
           {phase === "open" ? (

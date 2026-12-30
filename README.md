@@ -11,6 +11,12 @@ answer. Anyone who knows better can challenge it. If nobody does in time, the
 answer is final, and any contract on Stellar can read the question and its answer
 in one call.
 
+You don't have to know the answer, or where to look. Ask in plain words, and
+[`tholos-agent`](packages/tholos-agent/README.md) works out the exact check, looks
+it up at a trusted source, and writes the question that goes on the ledger. The AI
+model only translates: ordinary code decides yes or no, and anyone can run the same
+check again without an AI model.
+
 - **Try it:** [drydocs.github.io/tholos/app](https://drydocs.github.io/tholos/app/) (testnet, no wallet needed)
 - **Docs:** [drydocs.github.io/tholos](https://drydocs.github.io/tholos/)
 
@@ -27,6 +33,9 @@ The assertion and dispute contract (`contracts/tholos`) is implemented, tested, 
 - Core propose/dispute/resolve flow: done
 - Questions stored on-chain with their answers (`assert_claim`, `get_answer`): done
 - Public page to read, post and challenge answers (`web`): done, testnet only
+- Plain questions to checked answers (`packages/tholos-agent`), for weather, football,
+  earthquakes and exchange rates: done, testnet only
+- Watcher that challenges answers their own source contradicts: done
 - Admin-controlled resolver committee updates: done
 - Pause / emergency-stop: done
 - Reentrancy hardening (state written before external token transfers): done
@@ -73,7 +82,7 @@ A bond gets posted, a window gives anyone the chance to dispute it, and if dispu
 | Contract | Rust, [Soroban SDK](https://developers.stellar.org/docs/build/smart-contracts/overview) 26 |
 | Network | Stellar (testnet today) |
 | Token | Any SEP-41 / Stellar Asset Contract token, configured per deployment |
-| CI | GitHub Actions: four jobs, `test` (address/workspace checks, fmt, shellcheck, wasm builds, clippy, tests), `demo` (lint and build demos/freelance-escrow), `web` (lint, test and build the public page), `sdk` (bindings-drift check and build for packages/tholos-sdk) |
+| CI | GitHub Actions: four jobs, `test` (address/workspace checks, fmt, shellcheck, wasm builds, clippy, tests), `demo` (lint and build demos/freelance-escrow), `web` (lint, test and build packages/tholos-agent and the public page), `sdk` (bindings-drift check and build for packages/tholos-sdk) |
 
 ## Project layout
 
@@ -85,6 +94,8 @@ contracts/
                          validating the pattern documented in INTEGRATION.md
 web/                    The public page: read, post and challenge answers
 packages/
+  tholos-agent/         Plain question in, checked answer out. Library, command
+                         line, web API, and the watcher
   tholos-sdk/           Generated TypeScript client
   tholos-monitor/       Alerts on contract events
 demos/
