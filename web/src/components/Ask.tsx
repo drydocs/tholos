@@ -3,6 +3,7 @@ import type { Reply } from "tholos-agent/checks";
 import { formatTime, formatXlm, type Claim } from "../lib/claims";
 import { explainError } from "../lib/errors";
 import { answerExample, answerQuestion, EXAMPLES } from "../lib/oracle";
+import { ORACLE_URL } from "../lib/config";
 import type { Settings } from "../lib/ledger";
 
 type State =
@@ -43,10 +44,31 @@ export function Ask({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (question.trim() && key.trim()) void load(() => answerQuestion(question, key.trim()));
+    if (question.trim() && (key.trim() || ORACLE_URL)) void load(() => answerQuestion(question, key.trim()));
   }
 
   const waiting = state.type === "busy";
+  const keyField = (
+    <>
+      <label>
+        Your Claude API key
+        <input
+          type="password"
+          required={!ORACLE_URL}
+          autoComplete="off"
+          spellCheck={false}
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          placeholder="sk-ant-…"
+          aria-describedby="key-note"
+        />
+      </label>
+      <p id="key-note" className="muted small">
+        Claude works out what to look up. The key goes from this page straight to Anthropic, and is
+        forgotten when you close it.
+      </p>
+    </>
+  );
 
   return (
     <div className="ask">
@@ -62,30 +84,20 @@ export function Ask({
             placeholder="Did Chelsea score more than two goals last weekend?"
           />
         </label>
-        <label>
-          Your Claude API key
-          <input
-            type="password"
-            required
-            autoComplete="off"
-            spellCheck={false}
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            placeholder="sk-ant-…"
-            aria-describedby="key-note"
-          />
-        </label>
-        <p id="key-note" className="muted small">
-          Claude works out what to look up. The key goes from this page straight to Anthropic, and is
-          forgotten when you close it.
-        </p>
+        {ORACLE_URL ? null : keyField}
         <button type="submit" className="primary" disabled={waiting}>
           Find the answer
         </button>
+        {ORACLE_URL ? (
+          <details>
+            <summary>Use your own Claude API key</summary>
+            {keyField}
+          </details>
+        ) : null}
       </form>
 
       <div className="examples">
-        <p className="small">Or try one of these, no key needed:</p>
+        <p className="small">Or try one of these{ORACLE_URL ? "" : ", no key needed"}:</p>
         {EXAMPLES.map((example) => (
           <button
             key={example.text}

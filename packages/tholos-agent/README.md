@@ -109,8 +109,25 @@ curl -X POST http://localhost:8787/ask \
   The server's own Claude key pays. Only these callers can send `"post": true`,
   because that spends the server's stake.
 
-There is no billing and no rate limit here yet. Put a limit in front of it, and
-a spending limit on the Claude key, before you give out access keys.
+- **Or allow free questions** with `createLimit`: so many a day for each visitor, and
+  so many for everyone together. The server's Claude key pays for these too. `serve`
+  leaves this off.
+
+### On Vercel
+
+`api/ask.js` serves `POST /api/ask`. Import this repository in Vercel with
+`packages/tholos-agent` as the root directory, and set:
+
+| Setting | |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Pays for free questions and access keys |
+| `THOLOS_FREE_PER_VISITOR` | Free questions a day for one visitor. 20 if not set |
+| `THOLOS_FREE_PER_DAY` | Free questions a day for everyone. 200 if not set |
+| `THOLOS_ACCESS_KEYS` | Optional, separated by commas |
+
+It never posts to the ledger. The counts are kept in memory, so Vercel starts them
+again whenever it starts a new copy. **Set a spending limit on the Claude key: that is
+the only hard stop.** Access keys have no limit of their own, and there is no billing yet.
 
 ## Limits
 

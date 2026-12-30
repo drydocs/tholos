@@ -19,6 +19,9 @@ All notable changes to this project are documented here. Format follows
   their own source contradicts. Library, command line and web API.
 - `web`: ask in plain words with your own Claude API key, or try an example without
   one. "Check this answer now" repeats the check behind an answer in the browser.
+- `packages/tholos-agent`: free questions for callers without a key, with a limit per
+  visitor and per day, and a Vercel entry point (`api/ask.js`). The public page uses it
+  when `VITE_THOLOS_ORACLE_URL` is set.
 - A new canonical testnet deployment with a 10-minute challenge window.
 
 - `contracts/tholos-v2`: a new, wholly separate contract crate for protocol

@@ -8,11 +8,13 @@ import { SourceUnavailable } from "./types.js";
 import { ModelError } from "./understand.js";
 
 export interface HandlerOptions {
-  /** Claude key used for callers who have one of `accessKeys`. */
+  /** Claude key used for callers who have one of `accessKeys`, and for free questions. */
   apiKey?: string;
   model?: string;
   /** Keys you give to your own customers. */
   accessKeys?: string[];
+  /** Whether this caller, who sent no key, may have a free answer. See `createLimit`. */
+  free?: (request: Request) => boolean;
   /** Needed for `post: true`. Its account pays the stake. */
   ledger?: Ledger;
   /** Replaces the oracle in tests. */
@@ -62,7 +64,14 @@ export function createHandler(options: HandlerOptions): (request: Request) => Pr
     if (post && !access) return fail(401, "Posting to the ledger needs an access key.");
     if (post && !options.ledger) return fail(501, "This server does not post to the ledger.");
     // Used for this request only. Never stored or logged.
-    const apiKey = request.headers.get("x-anthropic-key") ?? (access ? options.apiKey : undefined);
+    let apiKey = request.headers.get("x-anthropic-key") ?? (access ? options.apiKey : undefined);
+    // A mistyped access key gets an error, not a free question.
+    if (!apiKey && !request.headers.has("authorization") && options.apiKey && options.free) {
+      if (!options.free(request)) {
+        return fail(429, "The free questions are used up for today. Use your own Claude API key, or come back tomorrow.");
+      }
+      apiKey = options.apiKey;
+    }
     if (!apiKey) return fail(401, "Send your own Claude API key in x-anthropic-key, or an access key.");
 
     let reply: Reply;

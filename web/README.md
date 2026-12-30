@@ -3,10 +3,12 @@
 The public page for a Tholos contract: read answers, post one, challenge one.
 Published at [drydocs.github.io/tholos/app](https://drydocs.github.io/tholos/app/).
 
-- **Asking** in plain words needs the visitor's own Claude API key. It is kept in memory,
-  sent only to Anthropic, and gone when the page closes. The examples need no key.
-  Both use [`tholos-agent`](../packages/tholos-agent/README.md), and the sources are
-  read from the browser too.
+- **Asking** in plain words goes through our web API, which allows a few free questions
+  a day. Set its address in `VITE_THOLOS_ORACLE_URL`. Without one, or once the free
+  questions run out, visitors use their own Claude API key: it is kept in memory, sent
+  only to Anthropic, and gone when the page closes. The examples need neither.
+  All of them use [`tholos-agent`](../packages/tholos-agent/README.md), and the sources are
+  read from the browser too, except for free questions.
 - **Reading** goes straight to the contract's ledger entries over Soroban RPC. There
   is no server, no index, and no account needed (`src/lib/ledger.ts`).
 - **Taking part** needs an account. "Use a free test account" creates a testnet key,
