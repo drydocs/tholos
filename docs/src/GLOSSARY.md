@@ -1,7 +1,8 @@
 # Glossary
 
 **Assertion**
-A claim about an outcome, posted with a bond via `assert_outcome`. Identified by a
+A claim about an outcome, posted with a bond via `assert_claim` (which records the
+question it answers) or `assert_outcome` (which does not). Identified by a
 `u64` id. See the `Assertion` type in [CONTRACT.md](CONTRACT.md).
 
 **Asserter**

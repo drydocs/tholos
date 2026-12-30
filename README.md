@@ -4,26 +4,44 @@
 [![Docs](https://img.shields.io/badge/docs-online-blue.svg)](https://drydocs.github.io/tholos/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Bonded assertion and dispute oracle for resolving real world outcomes. Resolution infra for prediction markets and anything else that needs a trustworthy yes/no.
+**Price oracles tell contracts what things cost. Tholos tells them what happened.**
 
-Docs: [drydocs.github.io/tholos](https://drydocs.github.io/tholos/)
+Someone answers a yes/no question about the real world and puts money behind the
+answer. Anyone who knows better can challenge it. If nobody does in time, the
+answer is final, and any contract on Stellar can read the question and its answer
+in one call.
+
+- **Try it:** [drydocs.github.io/tholos/app](https://drydocs.github.io/tholos/app/) (testnet, no wallet needed)
+- **Docs:** [drydocs.github.io/tholos](https://drydocs.github.io/tholos/)
+
+```rust
+let claim = tholos.get_answer(&id);
+// claim.question: "Did Open-Meteo record rain in London on 29 December 2026?"
+// claim.answer:   Some(false), or None until it is final
+```
 
 ## Status
 
 The assertion and dispute contract (`contracts/tholos`) is implemented, tested, and has been deployed and exercised on Stellar testnet.
 
 - Core propose/dispute/resolve flow: done
+- Questions stored on-chain with their answers (`assert_claim`, `get_answer`): done
+- Public page to read, post and challenge answers (`web`): done, testnet only
 - Admin-controlled resolver committee updates: done
 - Pause / emergency-stop: done
 - Reentrancy hardening (state written before external token transfers): done
 - CI (fmt, clippy, tests, wasm build): done
 - Fee-funded reward for uncontested finalizes: done (configurable `finalize_reward_bps`, bond-funded)
-- Stake-weighted bond-poster resolution (protocol v2): design proposed, not implemented
+- Stake-weighted bond-poster resolution (protocol v2): implemented and tested in
+  `contracts/tholos-v2`, with no canonical deployment yet
+
+Not audited, and not for real money. On the shared testnet instance, three test
+keys held by the maintainer decide disputes.
 
 See [CONTRACT.md](docs/src/CONTRACT.md) for the full interface and known gaps,
 [ARCHITECTURE.md](docs/src/ARCHITECTURE.md) for design rationale, or
-[V2_RESOLUTION.md](docs/src/V2_RESOLUTION.md) for the proposed, design-only
-stake-weighted resolution mechanism. See
+[V2_RESOLUTION.md](docs/src/V2_RESOLUTION.md) for the stake-weighted resolution
+mechanism. See
 [INTEGRATION.md](docs/src/INTEGRATION.md) if you're building a contract that wants
 to call into Tholos. Deploying your own instance: see
 [DEPLOYMENT.md](docs/src/DEPLOYMENT.md). New to the terminology: see
@@ -39,7 +57,7 @@ Tholos is a bonded assertion and dispute contract: anyone can propose an outcome
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Pending: assert_outcome
+    [*] --> Pending: assert_claim
     Pending --> Disputed: dispute
     Pending --> Resolved: finalize
     Disputed --> Resolved: resolve (majority)
@@ -55,28 +73,33 @@ A bond gets posted, a window gives anyone the chance to dispute it, and if dispu
 | Contract | Rust, [Soroban SDK](https://developers.stellar.org/docs/build/smart-contracts/overview) 26 |
 | Network | Stellar (testnet today) |
 | Token | Any SEP-41 / Stellar Asset Contract token, configured per deployment |
-| CI | GitHub Actions: three jobs, `test` (address/workspace checks, fmt, shellcheck, wasm builds, clippy, tests), `demo` (lint and build demos/freelance-escrow), `sdk` (bindings-drift check and build for packages/tholos-sdk) |
+| CI | GitHub Actions: four jobs, `test` (address/workspace checks, fmt, shellcheck, wasm builds, clippy, tests), `demo` (lint and build demos/freelance-escrow), `web` (lint, test and build the public page), `sdk` (bindings-drift check and build for packages/tholos-sdk) |
 
 ## Project layout
 
 ```text
 contracts/
   tholos/               The assertion and dispute contract
+  tholos-v2/            Stake-weighted resolution, a separate contract
   demo-consumer/        Minimal example contract that calls into Tholos,
                          validating the pattern documented in INTEGRATION.md
+web/                    The public page: read, post and challenge answers
+packages/
+  tholos-sdk/           Generated TypeScript client
+  tholos-monitor/       Alerts on contract events
 demos/
-  freelance-escrow/     A real freelance milestone-payment app built on
-                         Tholos as its settlement layer, not a UI of buttons
-                         calling contract functions; see its own README
+  freelance-escrow/     Decides whether freelance milestones were delivered.
+                         It never holds the payment; see its own README
 scripts/
   testnet-smoke.sh      End-to-end check against real Stellar testnet infrastructure
 .github/workflows/
-  ci.yml                 Runs three jobs on every push/PR: `test` (blocks
+  ci.yml                 Runs four jobs on every push/PR: `test` (blocks
                          committed contract addresses, verifies workspace
                          membership, fmt, shellcheck, builds tholos's
                          wasm, clippy, tests, then a second workspace-wide
                          lib wasm build), `demo` (lint and build
-                         demos/freelance-escrow), and `sdk` (checks
+                         demos/freelance-escrow), `web` (lint, test and
+                         build the public page), and `sdk` (checks
                          packages/tholos-sdk's generated bindings for
                          drift, then builds it)
 ```

@@ -1,13 +1,14 @@
 # Freelance milestone escrow
 
 A real freelance/gig milestone-payment app: a client and freelancer agree on
-milestones, the freelancer marks a milestone done, funds release automatically
-once the challenge window passes uncontested, or a resolver panel decides if
-the client disputes it. Tholos is the settlement layer underneath, not
+milestones, the freelancer marks a milestone done, and it counts as done once
+the challenge window passes uncontested, or a resolver panel decides if the
+client disputes it. **The app never holds the payment.** Tholos decides whether
+a milestone was delivered; paying for it happens elsewhere. The oracle is not
 something this app puts on display: there are no "call assert_outcome" buttons
 anywhere in the UI. Milestone actions read as ordinary product actions
 (mark done, dispute, release), and Tholos's bonded assertion/dispute contract
-is what actually backs the "funds release uncontested or a panel decides"
+is what actually backs the "done unless challenged, or a panel decides"
 guarantee. See [docs/src/INTEGRATION.md](../../docs/src/INTEGRATION.md) for
 the pattern this app follows (end user as asserter).
 
@@ -25,7 +26,7 @@ through the "Post a job" form, so there is no seeded or mock content anywhere.
 | App action | Tholos call |
 | --- | --- |
 | Freelancer marks a milestone done | `assert_outcome(freelancer, true)` |
-| Nobody disputes within the challenge window | `finalize` releases the bond, milestone pays out |
+| Nobody disputes within the challenge window | `finalize` returns the freelancer's bond, milestone shows as released |
 | Client disputes a submitted milestone | `dispute(client, id)` |
 | Resolver panel decides a dispute | `resolve(resolver, id, agrees_with_freelancer)` |
 

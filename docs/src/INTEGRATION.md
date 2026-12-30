@@ -5,6 +5,41 @@ to call into Tholos rather than build their own propose/dispute/resolve logic. I
 you're looking for the function-by-function reference instead, see
 [CONTRACT.md](CONTRACT.md).
 
+## The short version
+
+Post the question with its answer, then read both back in one call:
+
+```rust
+// Someone, often your own user, answers the question and bonds the answer.
+let id = tholos.assert_claim(&user, &question, &source, &true);
+
+// Later, anyone can act on it.
+let claim = tholos.get_answer(&id);
+if claim.question == question && claim.asked_at >= event_time {
+    if let Some(happened) = claim.answer {
+        // Final: nobody challenged it, or the committee decided.
+    }
+}
+```
+
+All three checks matter, because anyone can post any question:
+
+- **The question.** An id alone could be about anything. Compare the text with the
+  one you expect.
+- **The time.** An answer posted before the event was a guess, and may have become
+  final because nobody could prove it wrong yet.
+- **The answer.** `None` means "not final yet", or that a dispute was never decided.
+
+The same question can be posted twice, and the two could end differently. Decide
+in advance which id you accept, for example the one your own contract posted, or
+the first one it is shown.
+
+Write the question so it has one answer: name the date, the place, and whose
+record counts ("Did Open-Meteo record rain in London on 29 December 2026?", not
+"Did it rain yesterday?").
+
+`demo-consumer`'s `answer_to` is this pattern as a tested contract.
+
 ## Should you deploy your own instance, or share one?
 
 Default to sharing the [canonical deployment](DEPLOYMENT.md#canonical-testnet-deployment).
@@ -25,13 +60,14 @@ canonical instance and just track the assertion `id`s that belong to you.
 
 There is currently no built-in way for a calling contract to distinguish "its"
 assertions from anyone else's within one instance beyond tracking the `id`s it
-received back from `assert_outcome`. Store that mapping on your side (e.g.
+received back from `assert_claim` or `assert_outcome`. Store that mapping on your side (e.g.
 `market_id -> assertion_id`).
 
 ## Calling Tholos from another Soroban contract
 
 `contracts/demo-consumer` is a working, tested example of this, not just a
-snippet: its `create_assertion` and `get_status` functions are the pattern below,
+snippet: its `create_assertion`, `get_status`, and `answer_to` functions are the
+patterns on this page,
 and its test deploys Tholos's actual compiled wasm and calls through it. If
 anything here goes stale, that crate's `cargo test -p demo-consumer` is what
 would catch it.
@@ -135,10 +171,7 @@ const tx = await client.assert_outcome({ asserter: "<address>", outcome: true })
 const { result } = await tx.signAndSend();
 ```
 
-`demos/freelance-escrow` doesn't use this yet, it currently hand-rolls its
-own client (`src/lib/tholos.ts`) predating this package. Migrating it is a
-separate, deliberate follow-up rather than bundled here, so the SDK's
-completion doesn't depend on unrelated demo-app churn.
+`web` and `demos/freelance-escrow` both use it.
 
 ## Lifecycle from an integrator's perspective
 
