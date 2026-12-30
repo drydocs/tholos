@@ -9,6 +9,7 @@ import { formatDuration, formatXlm, shortAddress, type Claim } from "./lib/claim
 import { CONTRACT_ID } from "./lib/config";
 import { explainError } from "./lib/errors";
 import { latestIds, readClaims, readSettings, type Settings } from "./lib/ledger";
+import { Ask } from "./components/Ask";
 import { AskForm } from "./components/AskForm";
 import { ClaimList } from "./components/ClaimList";
 import { ClaimPage, type ClaimAction } from "./components/ClaimPage";
@@ -152,6 +153,15 @@ export default function App() {
     });
   }
 
+  function post(claim: { question: string; source: string; answer: boolean }) {
+    start("To put an answer on Stellar", async (who) => {
+      const actions = await import("./lib/actions");
+      const id = await actions.ask(who, claim);
+      setNotice({ tone: "done", text: "Posted. Share this page so people can check the answer." });
+      location.hash = `#/${id}`;
+    });
+  }
+
   if (!CONTRACT_ID) {
     return <p className="fatal">Set VITE_THOLOS_CONTRACT_ID and build again. See web/README.md.</p>;
   }
@@ -212,34 +222,25 @@ export default function App() {
           <>
             <section className="hero">
               <div>
-                <h1>Answers with money behind them</h1>
+                <h1>Ask what happened in the real world</h1>
                 <p className="lead">
-                  Someone posts an answer and stakes{" "}
-                  {settings ? formatXlm(settings.bond) : "money"} on it. Anyone who knows better
-                  can challenge it and win that stake.
+                  Tholos looks it up at a source you can check, then puts the answer on Stellar with{" "}
+                  {settings ? formatXlm(settings.bond) : "money"} behind it.
                 </p>
                 <p className="lead">
-                  If nobody does
+                  Anyone who can show it is wrong wins that stake. If nobody does
                   {settings ? ` within ${formatDuration(settings.windowSecs)}` : " in time"}, the
                   answer is final, and any contract on Stellar can act on it.
                 </p>
+                {settings ? (
+                  <details>
+                    <summary>Answer a question yourself</summary>
+                    <AskForm settings={settings} busy={busy} onAsk={post} />
+                  </details>
+                ) : null}
               </div>
               {settings ? (
-                <AskForm
-                  settings={settings}
-                  busy={busy}
-                  onAsk={(ask) =>
-                    start("To post an answer", async (who) => {
-                      const actions = await import("./lib/actions");
-                      const id = await actions.ask(who, ask);
-                      setNotice({
-                        tone: "done",
-                        text: "Posted. Share this page so people can check your answer.",
-                      });
-                      location.hash = `#/${id}`;
-                    })
-                  }
-                />
+                <Ask settings={settings} claims={claims ?? []} busy={busy} onPost={post} />
               ) : null}
             </section>
             <section>

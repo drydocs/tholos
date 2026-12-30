@@ -57,6 +57,7 @@ demos/
                          a pnpm/Vite/React project, not part of the Cargo
                          workspace, see its own README for setup
 packages/
+  tholos-agent/         Turns plain questions into checked answers
   tholos-sdk/           Generated TypeScript client for contracts/tholos, via
                          `stellar contract bindings typescript`; regenerate
                          whenever the contract's public interface changes

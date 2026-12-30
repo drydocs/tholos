@@ -40,6 +40,23 @@ record counts ("Did Open-Meteo record rain in London on 29 December 2026?", not
 
 `demo-consumer`'s `answer_to` is this pattern as a tested contract.
 
+## Getting the question and answer from plain words
+
+[`packages/tholos-agent`](https://github.com/drydocs/tholos/blob/main/packages/tholos-agent/README.md)
+turns "Will Arsenal beat Ipswich on Saturday?" into an exact question, and later into
+an answer. For a prediction market:
+
+1. **When the market opens**, call `ask`. The reply is `wait`, with the exact
+   `question` and the time to try again. Store that text in your contract.
+2. **After the match**, call `ask` with the same words, or `run` with the same check.
+   The reply is `answered`. Post its `question`, `source` and `answer` with
+   `assert_claim`, or let the agent post them.
+3. **To pay out**, your contract compares the question it stored with the one
+   `get_answer` returns, as `answer_to` in `demo-consumer` does.
+
+A postponed match gets a new date, and so a new question. Decide up front what your
+market does when no final answer arrives.
+
 ## Should you deploy your own instance, or share one?
 
 Default to sharing the [canonical deployment](DEPLOYMENT.md#canonical-testnet-deployment).

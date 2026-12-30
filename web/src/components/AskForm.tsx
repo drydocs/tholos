@@ -29,7 +29,6 @@ export function AskForm({
 
   return (
     <form className="ask" onSubmit={submit}>
-      <h2>Post an answer</h2>
       <label>
         A yes or no question about something that already happened
         <textarea

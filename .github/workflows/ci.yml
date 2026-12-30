@@ -143,13 +143,23 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             packages/tholos-sdk/pnpm-lock.yaml
+            packages/tholos-agent/pnpm-lock.yaml
             web/pnpm-lock.yaml
 
-      # Same reason as the demo job: web links the SDK's built dist/.
+      # Same reason as the demo job: each of these links the built dist/ of
+      # the one before it.
       - name: Build tholos-sdk
         working-directory: packages/tholos-sdk
         run: |
           pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install, lint, test and build tholos-agent
+        working-directory: packages/tholos-agent
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm test
           pnpm build
 
       - name: Install, lint, test and build
