@@ -177,12 +177,16 @@ export async function findMatch(
       });
     });
   const best = Math.max(0, ...found.map((f) => f.likeness));
+  // "Their last match" is the last one that ended, not one being played now.
+  // With an opponent named, it is the latest meeting, over or not.
+  const over = ({ match }: { match: Match }) =>
+    !draft.opponent && FINISHED.has(match.competitions[0]?.status.type.name ?? "") ? 1 : 0;
   const candidates = found
     .filter((f) => f.likeness === best)
     .sort((a, b) =>
       date
         ? daysApart(a.match.date.slice(0, 10), date) - daysApart(b.match.date.slice(0, 10), date)
-        : b.match.date.localeCompare(a.match.date),
+        : over(b) - over(a) || b.match.date.localeCompare(a.match.date),
     );
   const [pick] = candidates;
   if (!pick) {

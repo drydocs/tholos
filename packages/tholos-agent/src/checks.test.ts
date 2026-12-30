@@ -213,6 +213,15 @@ test("finds the match from ordinary names", async () => {
   await assert.rejects(find({ outcome: "goals" }), /How many goals/);
 });
 
+test("the last match is the last one that ended, unless an opponent is named", async () => {
+  const live = match("14", "2026-12-30T11:00Z", "363|Chelsea|1", "370|Fulham|0", "STATUS_FIRST_HALF");
+  const find = (events: unknown[], over: Partial<FootballDraft>) =>
+    settle(draft(over), env({ scoreboard: { events } }));
+  assert.deepEqual(await find([CHELSEA, live], {}), football({ type: "win", teamId: 363 }));
+  assert.deepEqual(await find([CHELSEA, live], { opponent: "Fulham" }), football({ type: "win", teamId: 363 }, 14));
+  assert.deepEqual(await find([live], {}), football({ type: "win", teamId: 363 }, 14));
+});
+
 test("asks which place when two are about as big", async () => {
   const place = (id: number, admin1: string, population: number) => ({
     ...LAGOS, id, name: "Springfield", admin1, population, country: "United States", country_code: "US",
